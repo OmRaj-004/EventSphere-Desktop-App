@@ -1,0 +1,192 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+<?import javafx.scene.web.WebView?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.eventsphere.desktop.controller.CustomerDashboardController">
+    <top>
+        <HBox styleClass="header-bar" spacing="16">
+            <VBox>
+                <Label text="EventSphere — Customer Workspace" styleClass="header-title"/>
+                <Label fx:id="welcomeLabel" text="Welcome" styleClass="header-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="My Profile" onAction="#handleEditProfile" styleClass="secondary-btn"/>
+            <Button text="Refresh" onAction="#refreshAll" styleClass="secondary-btn"/>
+            <Button text="Sign Out" onAction="#handleLogout" styleClass="danger-btn"/>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <!-- Tab 1: Venue Browser & 3D Explorer -->
+            <Tab text="Venues &amp; 3D Explorer">
+                <SplitPane dividerPositions="0.48">
+                    <VBox spacing="10" style="-fx-padding: 14;">
+                        <HBox spacing="8">
+                            <ComboBox fx:id="filterTypeCombo" promptText="Event Type" prefWidth="130"/>
+                            <TextField fx:id="filterLocationField" promptText="Location" prefWidth="130"/>
+                            <TextField fx:id="filterCapacityField" promptText="Min Cap." prefWidth="85"/>
+                            <TextField fx:id="filterRateField" promptText="Max ₹/hr" prefWidth="85"/>
+                            <Button text="Filter" onAction="#handleFilterVenues" styleClass="primary-btn"/>
+                            <Button text="Clear" onAction="#handleClearFilters" styleClass="secondary-btn"/>
+                        </HBox>
+
+                        <TableView fx:id="venuesTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colVenueName" text="Venue" prefWidth="160"/>
+                                <TableColumn fx:id="colVenueType" text="Type" prefWidth="100"/>
+                                <TableColumn fx:id="colVenueLocation" text="Location" prefWidth="120"/>
+                                <TableColumn fx:id="colVenueCap" text="Capacity" prefWidth="75"/>
+                                <TableColumn fx:id="colVenueRate" text="Rate/hr" prefWidth="85"/>
+                            </columns>
+                        </TableView>
+
+                        <HBox spacing="8">
+                            <Button fx:id="favoriteBtn" text="Toggle Favorite" onAction="#handleToggleFavorite" styleClass="secondary-btn"/>
+                            <Button text="Compare Selected" onAction="#handleCompareVenues" styleClass="secondary-btn"/>
+                            <Button text="Book Selected Venue" onAction="#handleOpenBookingTab" styleClass="primary-btn"/>
+                        </HBox>
+                    </VBox>
+
+                    <VBox spacing="10" style="-fx-padding: 14;">
+                        <Label fx:id="selectedVenueTitle" text="Select a venue to inspect 3D floorplan &amp; reviews" styleClass="section-title"/>
+                        <Label fx:id="selectedVenueMeta" wrapText="true"/>
+                        <HBox spacing="12" alignment="CENTER_LEFT">
+                            <Label text="3D Layers:" style="-fx-font-weight: bold;"/>
+                            <CheckBox fx:id="layerSeatingChk" text="SEATING" selected="true" onAction="#handleLayerToggle"/>
+                            <CheckBox fx:id="layerStageChk" text="STAGE" selected="true" onAction="#handleLayerToggle"/>
+                            <CheckBox fx:id="layerDiningChk" text="DINING" selected="true" onAction="#handleLayerToggle"/>
+                        </HBox>
+                        <WebView fx:id="venueWebView" VBox.vgrow="ALWAYS" minHeight="280"/>
+                        <Label text="Reviews &amp; Feedback" style="-fx-font-weight: bold;"/>
+                        <ListView fx:id="venueReviewsList" prefHeight="120"/>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- Tab 2: Booking & Checkout -->
+            <Tab fx:id="bookingTab" text="Book &amp; Checkout">
+                <HBox spacing="20" style="-fx-padding: 20;">
+                    <VBox spacing="12" styleClass="card" prefWidth="540" minWidth="500">
+                        <Label text="New Venue Booking" styleClass="section-title"/>
+                        <Label text="Selected Venue" style="-fx-font-weight: bold;"/>
+                        <ComboBox fx:id="bookingVenueCombo" maxWidth="Infinity" onAction="#recalculateCost"/>
+
+                        <Label text="Event Title" style="-fx-font-weight: bold;"/>
+                        <TextField fx:id="eventTitleField" promptText="e.g. Annual Tech Summit"/>
+
+                        <HBox spacing="10">
+                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                <Label text="Event Date" style="-fx-font-weight: bold;"/>
+                                <DatePicker fx:id="eventDatePicker" maxWidth="Infinity"/>
+                            </VBox>
+                            <VBox spacing="4">
+                                <Label text="Guests" style="-fx-font-weight: bold;"/>
+                                <Spinner fx:id="guestSpinner" prefWidth="100"/>
+                            </VBox>
+                        </HBox>
+
+                        <HBox spacing="10">
+                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                <Label text="Start Hour (0-23)" style="-fx-font-weight: bold;"/>
+                                <Spinner fx:id="startHourSpinner" maxWidth="Infinity"/>
+                            </VBox>
+                            <VBox spacing="4" HBox.hgrow="ALWAYS">
+                                <Label text="End Hour (1-24)" style="-fx-font-weight: bold;"/>
+                                <Spinner fx:id="endHourSpinner" maxWidth="Infinity"/>
+                            </VBox>
+                        </HBox>
+
+                        <HBox spacing="8">
+                            <TextField fx:id="promoCodeField" promptText="Promo Code (optional)" HBox.hgrow="ALWAYS"/>
+                            <Button text="Apply" onAction="#recalculateCost" styleClass="secondary-btn"/>
+                        </HBox>
+
+                        <Label fx:id="costSummaryLabel" text="Estimated Total: ₹0.00" style="-fx-font-size: 15px; -fx-font-weight: bold; -fx-text-fill: #4f46e5;"/>
+                        <FlowPane hgap="8" vgap="8">
+                            <Button text="Confirm &amp; Generate Bill" onAction="#handleCreateBooking" styleClass="primary-btn" minWidth="-Infinity"/>
+                            <Button text="Multi-Venue Booking" onAction="#handleMultiVenueBooking" styleClass="secondary-btn" minWidth="-Infinity"/>
+                            <Button text="Join Waitlist" onAction="#handleJoinWaitlist" styleClass="secondary-btn" minWidth="-Infinity"/>
+                        </FlowPane>
+                        <Label fx:id="bookingStatusLabel" wrapText="true"/>
+                    </VBox>
+
+                    <VBox spacing="12" styleClass="card" HBox.hgrow="ALWAYS">
+                        <Label text="Submit Venue Feedback" styleClass="section-title"/>
+                        <ComboBox fx:id="feedbackVenueCombo" promptText="Select Venue" maxWidth="Infinity"/>
+                        <HBox spacing="8" alignment="CENTER_LEFT">
+                            <Label text="Rating (1-5):"/>
+                            <Spinner fx:id="ratingSpinner" prefWidth="80"/>
+                        </HBox>
+                        <TextArea fx:id="feedbackCommentArea" promptText="Write your review..." prefRowCount="4"/>
+                        <Button text="Submit Review" onAction="#handleSubmitFeedback" styleClass="success-btn"/>
+                        <Label fx:id="feedbackStatusLabel" wrapText="true"/>
+                    </VBox>
+                </HBox>
+            </Tab>
+
+            <!-- Tab 3: My Bookings & PDF Bills -->
+            <Tab text="My Bookings &amp; Bills">
+                <SplitPane orientation="VERTICAL" dividerPositions="0.52" style="-fx-padding: 14;">
+                    <VBox spacing="8">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="My Bookings" styleClass="section-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Edit Selected" onAction="#handleEditBooking" styleClass="secondary-btn"/>
+                            <Button text="Cancel Selected Booking" onAction="#handleCancelBooking" styleClass="danger-btn"/>
+                        </HBox>
+                        <TableView fx:id="myBookingsTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colBkId" text="ID" prefWidth="50"/>
+                                <TableColumn fx:id="colBkEvent" text="Event Title" prefWidth="200"/>
+                                <TableColumn fx:id="colBkVenue" text="Venue" prefWidth="180"/>
+                                <TableColumn fx:id="colBkDate" text="Date" prefWidth="110"/>
+                                <TableColumn fx:id="colBkTotal" text="Total" prefWidth="100"/>
+                                <TableColumn fx:id="colBkStatus" text="Status" prefWidth="110"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+
+                    <VBox spacing="8">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Invoices &amp; PDF Bills" styleClass="section-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Mark Paid" onAction="#handlePayBill" styleClass="success-btn"/>
+                            <Button text="Export &amp; Open PDF Invoice" onAction="#handleExportPdf" styleClass="primary-btn"/>
+                        </HBox>
+                        <TableView fx:id="myBillsTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colBillInv" text="Invoice #" prefWidth="130"/>
+                                <TableColumn fx:id="colBillVenue" text="Venue" prefWidth="200"/>
+                                <TableColumn fx:id="colBillTotal" text="Total" prefWidth="110"/>
+                                <TableColumn fx:id="colBillStatus" text="Payment Status" prefWidth="130"/>
+                                <TableColumn fx:id="colBillIssued" text="Issued At" prefWidth="160"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- Tab 4: Favorites & Notifications -->
+            <Tab text="Favorites &amp; Notifications">
+                <SplitPane dividerPositions="0.5" style="-fx-padding: 14;">
+                    <VBox spacing="8">
+                        <Label text="Favorite Venues" styleClass="section-title"/>
+                        <ListView fx:id="favoritesList" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                    <VBox spacing="8">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Notifications" styleClass="section-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Mark All Read" onAction="#handleMarkNotificationsRead" styleClass="secondary-btn"/>
+                        </HBox>
+                        <ListView fx:id="notificationsList" VBox.vgrow="ALWAYS"/>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

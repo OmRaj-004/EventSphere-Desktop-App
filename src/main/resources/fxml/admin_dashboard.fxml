@@ -1,0 +1,151 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.eventsphere.desktop.controller.AdminDashboardController">
+    <top>
+        <HBox styleClass="header-bar" spacing="16">
+            <VBox>
+                <Label text="EventSphere — Admin Console" styleClass="header-title"/>
+                <Label fx:id="welcomeLabel" text="Platform Administration" styleClass="header-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Export CSV" onAction="#handleExportCsv" styleClass="secondary-btn"/>
+            <Button text="Export PDF Report" onAction="#handleExportPdf" styleClass="primary-btn"/>
+            <Button text="Refresh" onAction="#refreshAll" styleClass="secondary-btn"/>
+            <Button text="Sign Out" onAction="#handleLogout" styleClass="danger-btn"/>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <!-- Tab 1: Bookings Management -->
+            <Tab text="Bookings">
+                <VBox spacing="10" style="-fx-padding: 14;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="All Platform Bookings" styleClass="section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Approve (Confirm)" onAction="#handleApproveBooking" styleClass="success-btn"/>
+                        <Button text="Cancel Booking" onAction="#handleCancelBooking" styleClass="danger-btn"/>
+                    </HBox>
+                    <TableView fx:id="bookingsTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colABId" text="ID" prefWidth="50"/>
+                            <TableColumn fx:id="colABEvent" text="Event" prefWidth="190"/>
+                            <TableColumn fx:id="colABVenue" text="Venue" prefWidth="170"/>
+                            <TableColumn fx:id="colABCustomer" text="Customer" prefWidth="150"/>
+                            <TableColumn fx:id="colABDate" text="Date" prefWidth="110"/>
+                            <TableColumn fx:id="colABTotal" text="Total" prefWidth="100"/>
+                            <TableColumn fx:id="colABStatus" text="Status" prefWidth="110"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- Tab 2: Venues Management -->
+            <Tab text="Venues">
+                <VBox spacing="10" style="-fx-padding: 14;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="All Platform Venues" styleClass="section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="+ Add Venue" onAction="#handleCreateVenueDialog" styleClass="primary-btn"/>
+                        <Button text="Toggle Active" onAction="#handleToggleVenueActive" styleClass="secondary-btn"/>
+                        <Button text="Delete Venue" onAction="#handleDeleteVenue" styleClass="danger-btn"/>
+                    </HBox>
+                    <TableView fx:id="adminVenuesTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colAVId" text="ID" prefWidth="50"/>
+                            <TableColumn fx:id="colAVName" text="Name" prefWidth="180"/>
+                            <TableColumn fx:id="colAVType" text="Type" prefWidth="110"/>
+                            <TableColumn fx:id="colAVLocation" text="Location" prefWidth="140"/>
+                            <TableColumn fx:id="colAVCap" text="Capacity" prefWidth="80"/>
+                            <TableColumn fx:id="colAVRate" text="Rate/hr" prefWidth="90"/>
+                            <TableColumn fx:id="colAVActive" text="Active" prefWidth="80"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- Tab 3: Users Management -->
+            <Tab text="Users (Customers / Hosts / Admins)">
+                <VBox spacing="10" style="-fx-padding: 14;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Role:" style="-fx-font-weight: bold;"/>
+                        <ComboBox fx:id="userRoleFilterCombo" onAction="#loadUsers"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="+ Create User" onAction="#handleCreateUserDialog" styleClass="primary-btn"/>
+                    </HBox>
+                    <TableView fx:id="usersTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colUId" text="ID" prefWidth="60"/>
+                            <TableColumn fx:id="colUUsername" text="Username" prefWidth="150"/>
+                            <TableColumn fx:id="colUFullName" text="Full Name" prefWidth="200"/>
+                            <TableColumn fx:id="colUEmail" text="Email" prefWidth="220"/>
+                            <TableColumn fx:id="colUActive" text="Active" prefWidth="90"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+
+            <!-- Tab 3: Promo Codes & Feedback -->
+            <Tab text="Promo Codes &amp; Feedback">
+                <SplitPane dividerPositions="0.48" style="-fx-padding: 14;">
+                    <VBox spacing="10">
+                        <Label text="Promo Codes" styleClass="section-title"/>
+                        <HBox spacing="6">
+                            <TextField fx:id="promoCodeInput" promptText="CODE20"/>
+                            <TextField fx:id="promoDiscountInput" promptText="Discount %" prefWidth="85"/>
+                            <TextField fx:id="promoMaxUsesInput" promptText="Max Uses" prefWidth="80"/>
+                            <Button text="Add" onAction="#handleAddPromo" styleClass="primary-btn"/>
+                            <Button text="Toggle Active" onAction="#handleTogglePromoActive" styleClass="secondary-btn"/>
+                        </HBox>
+                        <TableView fx:id="promosTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colPrCode" text="Code" prefWidth="110"/>
+                                <TableColumn fx:id="colPrPct" text="Discount %" prefWidth="90"/>
+                                <TableColumn fx:id="colPrUses" text="Used / Max" prefWidth="100"/>
+                                <TableColumn fx:id="colPrActive" text="Active" prefWidth="70"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+
+                    <VBox spacing="10">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Customer Feedback" styleClass="section-title"/>
+                        </HBox>
+                        <TableView fx:id="feedbackTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colFbVenue" text="Venue" prefWidth="140"/>
+                                <TableColumn fx:id="colFbCustomer" text="Customer" prefWidth="120"/>
+                                <TableColumn fx:id="colFbRating" text="Rating" prefWidth="60"/>
+                                <TableColumn fx:id="colFbComment" text="Comment" prefWidth="180"/>
+                                <TableColumn fx:id="colFbMod" text="Visible" prefWidth="70"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- Tab 5: Audit & Security Logs -->
+            <Tab text="Audit &amp; Security Logs">
+                <VBox spacing="10" style="-fx-padding: 14;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Recent Audit &amp; Security Events" styleClass="section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <TextField fx:id="auditFilterField" promptText="Filter action/details (e.g. LOGIN)" prefWidth="240" onKeyReleased="#handleFilterAudit"/>
+                    </HBox>
+                    <TableView fx:id="auditTable" VBox.vgrow="ALWAYS">
+                        <columns>
+                            <TableColumn fx:id="colAuTime" text="Timestamp" prefWidth="150"/>
+                            <TableColumn fx:id="colAuRole" text="Role" prefWidth="90"/>
+                            <TableColumn fx:id="colAuUser" text="Username" prefWidth="130"/>
+                            <TableColumn fx:id="colAuAction" text="Action" prefWidth="180"/>
+                            <TableColumn fx:id="colAuDetails" text="Details" prefWidth="420"/>
+                        </columns>
+                    </TableView>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>

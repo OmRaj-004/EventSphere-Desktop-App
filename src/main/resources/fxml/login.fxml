@@ -1,0 +1,74 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.geometry.Insets?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.eventsphere.desktop.controller.LoginController">
+    <top>
+        <HBox styleClass="header-bar" spacing="12">
+            <VBox>
+                <Label text="EventSphere Desktop" styleClass="header-title"/>
+                <Label text="Event &amp; Venue Booking Platform — PostgreSQL Client" styleClass="header-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Label fx:id="dbStatusLabel" text="DB: Checking..." style="-fx-text-fill: #cbd5e1;"/>
+            <Button text="DB Settings" onAction="#handleDbSettings" styleClass="secondary-btn"/>
+        </HBox>
+    </top>
+
+    <center>
+        <StackPane>
+            <padding><Insets top="24" right="24" bottom="24" left="24"/></padding>
+            <VBox maxWidth="480" spacing="14" styleClass="card">
+                <TabPane tabClosingPolicy="UNAVAILABLE">
+                    <Tab text="Sign In">
+                        <VBox spacing="10" style="-fx-padding: 16 4 4 4;">
+                            <Label text="Role" style="-fx-font-weight: bold;"/>
+                            <ComboBox fx:id="roleCombo" maxWidth="Infinity"/>
+
+                            <Label text="Email or Full Name" style="-fx-font-weight: bold;"/>
+                            <TextField fx:id="loginUsernameField" promptText="e.g. admin@eventsphere.com"/>
+
+                            <Label text="Password" style="-fx-font-weight: bold;"/>
+                            <StackPane>
+                                <PasswordField fx:id="loginPasswordField" promptText="Enter password" onAction="#handleLogin"/>
+                                <TextField fx:id="loginVisiblePasswordField" promptText="Enter password" onAction="#handleLogin" visible="false" managed="false"/>
+                            </StackPane>
+                            <CheckBox fx:id="showPasswordChk" text="Show password" onAction="#handleToggleShowPassword"/>
+
+                            <Button fx:id="loginBtn" text="Sign In" onAction="#handleLogin" styleClass="primary-btn" maxWidth="Infinity"/>
+                            <Label fx:id="loginMessageLabel" wrapText="true"/>
+                        </VBox>
+                    </Tab>
+
+                    <Tab text="Register Customer">
+                        <VBox spacing="10" style="-fx-padding: 16 4 4 4;">
+                            <Label text="Create a new customer account:" styleClass="muted-label"/>
+                            <TextField fx:id="regFullNameField" promptText="Full Name"/>
+                            <TextField fx:id="regEmailField" promptText="Email Address"/>
+                            <PasswordField fx:id="regPasswordField" promptText="Password (min 6 chars)"/>
+                            <Button fx:id="registerBtn" text="Create Customer Account" onAction="#handleRegister" styleClass="success-btn" maxWidth="Infinity"/>
+                            <Label fx:id="regMessageLabel" wrapText="true"/>
+                        </VBox>
+                    </Tab>
+
+                    <Tab text="Password Reset">
+                        <VBox spacing="10" style="-fx-padding: 16 4 4 4;">
+                            <Label text="1. Request a password reset token:" style="-fx-font-weight: bold;" wrapText="true"/>
+                            <ComboBox fx:id="resetRoleCombo" maxWidth="Infinity"/>
+                            <TextField fx:id="resetEmailField" promptText="Registered Email Address"/>
+                            <Button text="Generate Reset Token" onAction="#handlePasswordReset" styleClass="secondary-btn" maxWidth="Infinity"/>
+                            <Separator/>
+                            <Label text="2. Complete password reset with token:" style="-fx-font-weight: bold;" wrapText="true"/>
+                            <TextField fx:id="resetTokenField" promptText="Paste Reset Token"/>
+                            <PasswordField fx:id="resetNewPasswordField" promptText="New Password (min 6 chars)"/>
+                            <Button text="Reset Password" onAction="#handleCompletePasswordReset" styleClass="primary-btn" maxWidth="Infinity"/>
+                            <Label fx:id="resetMessageLabel" wrapText="true"/>
+                        </VBox>
+                    </Tab>
+                </TabPane>
+            </VBox>
+        </StackPane>
+    </center>
+</BorderPane>

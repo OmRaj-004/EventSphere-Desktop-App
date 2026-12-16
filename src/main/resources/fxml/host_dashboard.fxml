@@ -1,0 +1,161 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<?import javafx.scene.chart.*?>
+<?import javafx.scene.control.*?>
+<?import javafx.scene.layout.*?>
+
+<BorderPane xmlns="http://javafx.com/javafx/21" xmlns:fx="http://javafx.com/fxml/1"
+            fx:controller="com.eventsphere.desktop.controller.HostDashboardController">
+    <top>
+        <HBox styleClass="header-bar" spacing="16">
+            <VBox>
+                <Label text="EventSphere — Host Workspace" styleClass="header-title"/>
+                <Label fx:id="welcomeLabel" text="Host Console" styleClass="header-subtitle"/>
+            </VBox>
+            <Region HBox.hgrow="ALWAYS"/>
+            <Button text="Refresh" onAction="#refreshAll" styleClass="secondary-btn"/>
+            <Button text="Sign Out" onAction="#handleLogout" styleClass="danger-btn"/>
+        </HBox>
+    </top>
+
+    <center>
+        <TabPane tabClosingPolicy="UNAVAILABLE">
+            <!-- Tab 1: My Venues & Hotspots -->
+            <Tab text="My Venues &amp; 3D Hotspots">
+                <SplitPane dividerPositions="0.55" style="-fx-padding: 14;">
+                    <VBox spacing="10">
+                        <Label text="My Venues" styleClass="section-title"/>
+                        <TableView fx:id="hostVenuesTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colHVName" text="Name" prefWidth="150"/>
+                                <TableColumn fx:id="colHVType" text="Type" prefWidth="95"/>
+                                <TableColumn fx:id="colHVLocation" text="Location" prefWidth="120"/>
+                                <TableColumn fx:id="colHVCap" text="Cap." prefWidth="65"/>
+                                <TableColumn fx:id="colHVRate" text="Rate/hr" prefWidth="80"/>
+                            </columns>
+                        </TableView>
+                        <HBox spacing="8">
+                            <Button text="New Venue" onAction="#handleClearVenueForm" styleClass="secondary-btn"/>
+                            <Button text="Delete Selected" onAction="#handleDeleteVenue" styleClass="danger-btn"/>
+                        </HBox>
+                    </VBox>
+
+                    <VBox spacing="10" styleClass="card">
+                        <Label text="Create / Edit Venue" styleClass="section-title"/>
+                        <TextField fx:id="venueNameField" promptText="Venue Name"/>
+                        <HBox spacing="8">
+                            <TextField fx:id="venueTypeField" promptText="Event Type (Wedding, Tech, Concert)" HBox.hgrow="ALWAYS"/>
+                            <TextField fx:id="venueLocationField" promptText="Location / City" HBox.hgrow="ALWAYS"/>
+                        </HBox>
+                        <HBox spacing="8">
+                            <TextField fx:id="venueCapacityField" promptText="Max Capacity" HBox.hgrow="ALWAYS"/>
+                            <TextField fx:id="venueRateField" promptText="Hourly Rate (₹)" HBox.hgrow="ALWAYS"/>
+                        </HBox>
+                        <HBox spacing="8">
+                            <TextField fx:id="venueImageField" promptText="Venue Image Path/URL" HBox.hgrow="ALWAYS"/>
+                            <Button text="Browse Image" onAction="#handleBrowseImage" styleClass="secondary-btn"/>
+                        </HBox>
+                        <HBox spacing="8">
+                            <TextField fx:id="venueModelField" promptText=".glb 3D Model Path/URL" HBox.hgrow="ALWAYS"/>
+                            <Button text="Browse .glb" onAction="#handleBrowseGlb" styleClass="secondary-btn"/>
+                        </HBox>
+                        <TextArea fx:id="venueDescArea" promptText="Venue Description" prefRowCount="3"/>
+                        <Button text="Save Venue" onAction="#handleSaveVenue" styleClass="primary-btn" maxWidth="Infinity"/>
+                        <Label fx:id="venueFormStatus" wrapText="true"/>
+
+                        <Separator/>
+                        <Label text="3D Hotspots for Selected Venue" style="-fx-font-weight: bold;"/>
+                        <HBox spacing="6">
+                            <TextField fx:id="hsLabelField" promptText="Label (e.g. VIP Stage)" HBox.hgrow="ALWAYS"/>
+                            <ComboBox fx:id="hsLayerCombo" prefWidth="105"/>
+                        </HBox>
+                        <HBox spacing="6">
+                            <TextField fx:id="hsDescField" promptText="Zone Description (optional)" HBox.hgrow="ALWAYS"/>
+                            <Button text="Add" onAction="#handleAddHotspot" styleClass="success-btn"/>
+                            <Button text="Delete" onAction="#handleDeleteHotspot" styleClass="danger-btn"/>
+                        </HBox>
+                        <ListView fx:id="hotspotsList" prefHeight="100"/>
+                    </VBox>
+                </SplitPane>
+            </Tab>
+
+            <!-- Tab 2: Blackout Calendar -->
+            <Tab text="Blackout Calendar">
+                <HBox spacing="16" style="-fx-padding: 16;">
+                    <VBox spacing="10" styleClass="card" prefWidth="360">
+                        <Label text="Add Blackout Dates" styleClass="section-title"/>
+                        <ComboBox fx:id="blackoutVenueCombo" promptText="Select Venue" maxWidth="Infinity"/>
+                        <DatePicker fx:id="blackoutStartPicker" promptText="Start Date" maxWidth="Infinity"/>
+                        <DatePicker fx:id="blackoutEndPicker" promptText="End Date" maxWidth="Infinity"/>
+                        <TextField fx:id="blackoutReasonField" promptText="Reason (Maintenance, Private Event)"/>
+                        <Button text="Block Dates" onAction="#handleAddBlackout" styleClass="primary-btn" maxWidth="Infinity"/>
+                    </VBox>
+
+                    <VBox spacing="10" HBox.hgrow="ALWAYS">
+                        <HBox spacing="10" alignment="CENTER_LEFT">
+                            <Label text="Scheduled Blackouts" styleClass="section-title"/>
+                            <Region HBox.hgrow="ALWAYS"/>
+                            <Button text="Remove Selected" onAction="#handleDeleteBlackout" styleClass="danger-btn"/>
+                        </HBox>
+                        <TableView fx:id="blackoutsTable" VBox.vgrow="ALWAYS">
+                            <columns>
+                                <TableColumn fx:id="colBoVenue" text="Venue" prefWidth="180"/>
+                                <TableColumn fx:id="colBoStart" text="Start Date" prefWidth="120"/>
+                                <TableColumn fx:id="colBoEnd" text="End Date" prefWidth="120"/>
+                                <TableColumn fx:id="colBoReason" text="Reason" prefWidth="240"/>
+                            </columns>
+                        </TableView>
+                    </VBox>
+                </HBox>
+            </Tab>
+
+            <!-- Tab 3: Host Analytics & Bookings -->
+            <Tab text="Bookings &amp; Analytics">
+                <VBox spacing="14" style="-fx-padding: 16;">
+                    <HBox spacing="16">
+                        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <Label text="Total Venues" styleClass="stat-label"/>
+                            <Label fx:id="statVenuesLabel" text="0" styleClass="stat-value"/>
+                        </VBox>
+                        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <Label text="Total Bookings" styleClass="stat-label"/>
+                            <Label fx:id="statBookingsLabel" text="0" styleClass="stat-value"/>
+                        </VBox>
+                        <VBox styleClass="stat-card" HBox.hgrow="ALWAYS">
+                            <Label text="Estimated Revenue" styleClass="stat-label"/>
+                            <Label fx:id="statRevenueLabel" text="₹0.00" styleClass="stat-value"/>
+                        </VBox>
+                    </HBox>
+                    <SplitPane orientation="VERTICAL" dividerPositions="0.58" VBox.vgrow="ALWAYS">
+                        <TableView fx:id="hostBookingsTable">
+                            <columns>
+                                <TableColumn fx:id="colHBId" text="ID" prefWidth="50"/>
+                                <TableColumn fx:id="colHBVenue" text="Venue" prefWidth="180"/>
+                                <TableColumn fx:id="colHBEvent" text="Event" prefWidth="200"/>
+                                <TableColumn fx:id="colHBCustomer" text="Customer" prefWidth="150"/>
+                                <TableColumn fx:id="colHBDate" text="Date" prefWidth="110"/>
+                                <TableColumn fx:id="colHBTotal" text="Total" prefWidth="100"/>
+                                <TableColumn fx:id="colHBStatus" text="Status" prefWidth="110"/>
+                            </columns>
+                        </TableView>
+                        <BarChart fx:id="hostRevenueChart" title="Revenue by Venue" legendVisible="false">
+                            <xAxis><CategoryAxis label="Venue"/></xAxis>
+                            <yAxis><NumberAxis label="Revenue (₹)"/></yAxis>
+                        </BarChart>
+                    </SplitPane>
+                </VBox>
+            </Tab>
+
+            <!-- Tab 4: Notifications -->
+            <Tab text="Notifications">
+                <VBox spacing="10" style="-fx-padding: 16;">
+                    <HBox spacing="10" alignment="CENTER_LEFT">
+                        <Label text="Host Notifications" styleClass="section-title"/>
+                        <Region HBox.hgrow="ALWAYS"/>
+                        <Button text="Mark All Read" onAction="#handleMarkHostNotificationsRead" styleClass="secondary-btn"/>
+                    </HBox>
+                    <ListView fx:id="hostNotificationsList" VBox.vgrow="ALWAYS"/>
+                </VBox>
+            </Tab>
+        </TabPane>
+    </center>
+</BorderPane>
