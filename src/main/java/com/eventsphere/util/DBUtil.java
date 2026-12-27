@@ -18,7 +18,7 @@ public final class DBUtil {
     private static String jdbcUrl = getEnvOrDefault("EVENTSPHERE_DB_URL",
             "jdbc:postgresql://localhost:5432/eventsphere");
     private static String username = getEnvOrDefault("EVENTSPHERE_DB_USER", "postgres");
-    private static String password = getEnvOrDefault("EVENTSPHERE_DB_PASSWORD", "root");
+    private static String password = getEnvOrDefault("EVENTSPHERE_DB_PASSWORD", "");
 
     private static volatile HikariDataSource dataSource;
 

@@ -102,6 +102,7 @@ public class CustomerDashboardController {
 
     private final Venue3DService venue3DService = new Venue3DService();
     private final PdfInvoiceService pdfService = new PdfInvoiceService();
+    private final com.eventsphere.desktop.service.BookingService bookingService = new com.eventsphere.desktop.service.BookingService();
 
     @FXML
     public void initialize() {
@@ -297,74 +298,37 @@ public class CustomerDashboardController {
         int end = endHourSpinner.getValue();
         int guests = guestSpinner.getValue();
         String title = eventTitleField.getText();
+        String promo = promoCodeField.getText();
 
-        if (u == null || v == null || date == null || title == null || title.isBlank()) {
-            bookingStatusLabel.setText("Please select a venue, date, and event title.");
-            return;
-        }
-        if (end <= start) {
-            bookingStatusLabel.setText("End hour must be after start hour.");
-            return;
-        }
-        if (guests > v.getMaxCapacity()) {
-            bookingStatusLabel.setText("Guest count exceeds venue capacity (" + v.getMaxCapacity() + ").");
+        if (u == null) return;
+        String validationErr = bookingService.validateBookingInput(v, date, start, end, guests, title);
+        if (validationErr != null) {
+            bookingStatusLabel.setText(validationErr);
             return;
         }
 
-        try {
-            if (blackoutDAO.isBlackedOut(v.getId(), date)) {
-                bookingStatusLabel.setText("Venue is blacked out on this date. You can join the waitlist.");
-                return;
-            }
-            if (bookingDAO.hasConflict(v.getId(), date, start, end)) {
-                bookingStatusLabel.setText("Time slot conflicts with an existing booking. Try another slot or join waitlist.");
-                return;
-            }
-
-            int hours = end - start;
-            BigDecimal subtotal = v.getHourlyRate().multiply(BigDecimal.valueOf(hours));
-            BigDecimal discount = BigDecimal.ZERO;
-            String appliedPromo = null;
-            if (!promoCodeField.getText().isBlank()) {
-                Optional<PromoCode> promo = promoDAO.findValidByCode(promoCodeField.getText());
-                if (promo.isPresent()) {
-                    appliedPromo = promo.get().getCode();
-                    discount = subtotal.multiply(promo.get().getDiscountPercent())
-                            .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    promoDAO.incrementUsage(appliedPromo);
-                }
-            }
-            BigDecimal total = subtotal.subtract(discount).max(BigDecimal.ZERO);
-
-            Booking b = new Booking();
-            b.setCustomerId(u.getId());
-            b.setVenueId(v.getId());
-            b.setEventTitle(title.trim());
-            b.setEventDate(date);
-            b.setStartHour(start);
-            b.setEndHour(end);
-            b.setGuestCount(guests);
-            b.setPromoCode(appliedPromo);
-            b.setTotalAmount(total);
-            b.setStatus("PENDING");
-            bookingDAO.insert(b);
-
-            Bill bill = new Bill();
-            bill.setBookingId(b.getId());
-            bill.setInvoiceNumber(TokenUtil.generateInvoiceNumber());
-            bill.setSubtotal(subtotal);
-            bill.setDiscountAmount(discount);
-            bill.setTaxAmount(BigDecimal.ZERO);
-            bill.setTotalAmount(total);
-            bill.setPaymentStatus("ISSUED");
-            billDAO.insert(bill);
-
-            auditDAO.log(u, "BOOKING_CREATED", "Booking #" + b.getId() + " for " + v.getName());
-            bookingStatusLabel.setText("Booking #" + b.getId() + " created! Invoice: " + bill.getInvoiceNumber());
-            loadBookingsAndBills();
-        } catch (Exception e) {
-            bookingStatusLabel.setText("Booking failed: " + e.getMessage());
-        }
+        bookingStatusLabel.setText("Submitting booking...");
+        com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                () -> {
+                    Booking b = new Booking();
+                    b.setCustomerId(u.getId());
+                    b.setVenueId(v.getId());
+                    b.setEventTitle(title.trim());
+                    b.setEventDate(date);
+                    b.setStartHour(start);
+                    b.setEndHour(end);
+                    b.setGuestCount(guests);
+                    b.setStatus("PENDING");
+                    BookingDAO.BookingCreationResult result = bookingDAO.createBookingWithBillAtomic(b, promo);
+                    auditDAO.log(u, "BOOKING_CREATED", "Booking #" + result.booking().getId() + " for " + v.getName());
+                    return result;
+                },
+                result -> {
+                    bookingStatusLabel.setText("Booking #" + result.booking().getId() + " created! Invoice: " + result.bill().getInvoiceNumber());
+                    loadBookingsAndBills();
+                },
+                e -> bookingStatusLabel.setText("Booking failed: " + e.getMessage())
+        );
     }
 
     @FXML
@@ -460,51 +424,48 @@ public class CustomerDashboardController {
             int e = endSp.getValue();
             LocalDate d = dateP.getValue();
             int g = guestsSp.getValue();
-            if (d == null || titleF.getText().isBlank() || e <= s) {
-                showAlert("Invalid Input", "Provide a valid title, date, and end hour > start hour.");
+            String newTitle = titleF.getText().trim();
+            if (d == null || d.isBefore(LocalDate.now()) || newTitle.isBlank() || e <= s) {
+                showAlert("Invalid Input", "Provide a valid title, non-past date, and end hour > start hour.");
                 return;
             }
             if (venue != null && g > venue.getMaxCapacity()) {
                 showAlert("Capacity Exceeded", "Max capacity for this venue is " + venue.getMaxCapacity());
                 return;
             }
-            try {
-                if (blackoutDAO.isBlackedOut(b.getVenueId(), d)) {
-                    showAlert("Blackout Date", "Venue is blacked out on " + d);
-                    return;
-                }
-                if (bookingDAO.hasConflictExcluding(b.getVenueId(), d, s, e, b.getId())) {
-                    showAlert("Slot Conflict", "Selected time slot conflicts with another booking.");
-                    return;
-                }
-                BigDecimal rate = venue != null ? venue.getHourlyRate() : BigDecimal.ZERO;
-                BigDecimal subtotal = rate.multiply(BigDecimal.valueOf(e - s));
-                BigDecimal discount = BigDecimal.ZERO;
-                if (b.getPromoCode() != null && !b.getPromoCode().isBlank()) {
-                    Optional<PromoCode> promo = promoDAO.findValidByCode(b.getPromoCode());
-                    if (promo.isPresent()) {
-                        discount = subtotal.multiply(promo.get().getDiscountPercent())
-                                .divide(BigDecimal.valueOf(100), 2, RoundingMode.HALF_UP);
-                    }
-                }
-                BigDecimal total = subtotal.subtract(discount).max(BigDecimal.ZERO);
+            com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                    () -> {
+                        if (blackoutDAO.isBlackedOut(b.getVenueId(), d)) {
+                            throw new IllegalStateException("Venue is blacked out on " + d);
+                        }
+                        if (bookingDAO.hasConflictExcluding(b.getVenueId(), d, s, e, b.getId())) {
+                            throw new IllegalStateException("Selected time slot conflicts with another booking.");
+                        }
+                        PromoCode promo = null;
+                        if (b.getPromoCode() != null && !b.getPromoCode().isBlank()) {
+                            promo = promoDAO.findValidByCode(b.getPromoCode()).orElse(null);
+                        }
+                        BigDecimal rate = venue != null ? venue.getHourlyRate() : BigDecimal.ZERO;
+                        com.eventsphere.desktop.service.BookingService.BookingQuote quote =
+                                bookingService.calculateQuote(rate, s, e, promo);
 
-                b.setEventTitle(titleF.getText().trim());
-                b.setEventDate(d);
-                b.setStartHour(s);
-                b.setEndHour(e);
-                b.setGuestCount(g);
-                if (venue != null) b.setTotalAmount(total);
+                        b.setEventTitle(newTitle);
+                        b.setEventDate(d);
+                        b.setStartHour(s);
+                        b.setEndHour(e);
+                        b.setGuestCount(g);
+                        if (venue != null) b.setTotalAmount(quote.total());
 
-                bookingDAO.updateBooking(b);
-                if (venue != null) {
-                    billDAO.updateAmountsForBooking(b.getId(), subtotal, discount, total);
-                }
-                auditDAO.log(SessionContext.getInstance().getCurrentUser(), "BOOKING_UPDATED", "Booking #" + b.getId());
-                loadBookingsAndBills();
-            } catch (Exception ex) {
-                showAlert("Update Failed", ex.getMessage());
-            }
+                        bookingDAO.updateBooking(b);
+                        if (venue != null) {
+                            billDAO.updateAmountsForBooking(b.getId(), quote.subtotal(), quote.discount(), quote.total());
+                        }
+                        auditDAO.log(SessionContext.getInstance().getCurrentUser(), "BOOKING_UPDATED", "Booking #" + b.getId());
+                        return true;
+                    },
+                    ok -> loadBookingsAndBills(),
+                    ex -> showAlert("Update Failed", ex.getMessage())
+            );
         }
     }
 
@@ -547,57 +508,48 @@ public class CustomerDashboardController {
         Optional<ButtonType> res = dialog.showAndWait();
         if (res.isPresent() && res.get() == bookBtn) {
             List<Venue> selected = List.copyOf(multiList.getSelectionModel().getSelectedItems());
-            if (selected.isEmpty() || titleF.getText().isBlank() || dateP.getValue() == null || endSp.getValue() <= startSp.getValue()) {
-                showAlert("Invalid Input", "Select at least one venue, title, date, and valid hours.");
-                return;
-            }
+            String eventTitle = titleF.getText().trim();
+            LocalDate d = dateP.getValue();
             int s = startSp.getValue();
             int e = endSp.getValue();
-            LocalDate d = dateP.getValue();
             int g = guestsSp.getValue();
-            int created = 0;
-            StringBuilder errors = new StringBuilder();
-            for (Venue v : selected) {
-                try {
-                    if (g > v.getMaxCapacity()) {
-                        errors.append(v.getName()).append(": exceeds capacity\n");
-                        continue;
-                    }
-                    if (blackoutDAO.isBlackedOut(v.getId(), d) || bookingDAO.hasConflict(v.getId(), d, s, e)) {
-                        errors.append(v.getName()).append(": unavailable on ").append(d).append("\n");
-                        continue;
-                    }
-                    BigDecimal total = v.getHourlyRate().multiply(BigDecimal.valueOf(e - s));
-                    Booking b = new Booking();
-                    b.setCustomerId(u.getId());
-                    b.setVenueId(v.getId());
-                    b.setEventTitle(titleF.getText().trim());
-                    b.setEventDate(d);
-                    b.setStartHour(s);
-                    b.setEndHour(e);
-                    b.setGuestCount(g);
-                    b.setTotalAmount(total);
-                    b.setStatus("PENDING");
-                    bookingDAO.insert(b);
-
-                    Bill bill = new Bill();
-                    bill.setBookingId(b.getId());
-                    bill.setInvoiceNumber(TokenUtil.generateInvoiceNumber());
-                    bill.setSubtotal(total);
-                    bill.setDiscountAmount(BigDecimal.ZERO);
-                    bill.setTaxAmount(BigDecimal.ZERO);
-                    bill.setTotalAmount(total);
-                    bill.setPaymentStatus("ISSUED");
-                    billDAO.insert(bill);
-                    created++;
-                } catch (Exception ex) {
-                    errors.append(v.getName()).append(": ").append(ex.getMessage()).append("\n");
-                }
+            if (selected.isEmpty() || eventTitle.isBlank() || d == null || d.isBefore(LocalDate.now()) || e <= s) {
+                showAlert("Invalid Input", "Select at least one venue, title, non-past date, and valid hours.");
+                return;
             }
-            auditDAO.log(u, "MULTI_VENUE_BOOKING", "Created " + created + " bookings");
-            loadBookingsAndBills();
-            showAlert("Multi-Venue Booking", "Created " + created + " booking(s)." +
-                    (errors.isEmpty() ? "" : "\nSkipped:\n" + errors));
+            com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                    () -> {
+                        int created = 0;
+                        StringBuilder errors = new StringBuilder();
+                        for (Venue v : selected) {
+                            try {
+                                Booking b = new Booking();
+                                b.setCustomerId(u.getId());
+                                b.setVenueId(v.getId());
+                                b.setEventTitle(eventTitle);
+                                b.setEventDate(d);
+                                b.setStartHour(s);
+                                b.setEndHour(e);
+                                b.setGuestCount(g);
+                                b.setStatus("PENDING");
+                                bookingDAO.createBookingWithBillAtomic(b, null);
+                                created++;
+                            } catch (Exception ex) {
+                                errors.append(v.getName()).append(": ").append(ex.getMessage()).append("\n");
+                            }
+                        }
+                        auditDAO.log(u, "MULTI_VENUE_BOOKING", "Created " + created + " bookings");
+                        return new Object[]{created, errors.toString()};
+                    },
+                    result -> {
+                        int created = (int) result[0];
+                        String errText = (String) result[1];
+                        loadBookingsAndBills();
+                        showAlert("Multi-Venue Booking", "Created " + created + " booking(s)." +
+                                (errText.isEmpty() ? "" : "\nSkipped:\n" + errText));
+                    },
+                    ex -> showAlert("Multi-Venue Booking Failed", ex.getMessage())
+            );
         }
     }
 
@@ -689,12 +641,20 @@ public class CustomerDashboardController {
     public void handlePayBill() {
         Bill bill = myBillsTable.getSelectionModel().getSelectedItem();
         if (bill == null) return;
-        try {
-            billDAO.updatePaymentStatus(bill.getId(), "PAID");
-            loadBookingsAndBills();
-        } catch (Exception e) {
-            showAlert("Error", e.getMessage());
-        }
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Mark invoice " + bill.getInvoiceNumber() + " (" + FormatUtil.currency(bill.getTotalAmount()) + ") as PAID?",
+                ButtonType.YES, ButtonType.NO);
+        confirm.setTitle("Confirm Payment Status");
+        if (confirm.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
+
+        com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                () -> {
+                    billDAO.updatePaymentStatus(bill.getId(), "PAID");
+                    return true;
+                },
+                ok -> loadBookingsAndBills(),
+                e -> showAlert("Payment Error", e.getMessage())
+        );
     }
 
     @FXML
@@ -711,23 +671,28 @@ public class CustomerDashboardController {
         File file = fc.showSaveDialog(myBillsTable.getScene().getWindow());
         if (file == null) return;
 
-        try {
-            pdfService.exportBillPdf(bill, file);
-            pdfService.openInSystemViewer(file);
-        } catch (Exception e) {
-            showAlert("PDF Error", e.getMessage());
-        }
+        com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                () -> {
+                    pdfService.exportBillPdf(bill, file);
+                    return file;
+                },
+                saved -> pdfService.openInSystemViewer(saved),
+                e -> showAlert("PDF Error", e.getMessage())
+        );
     }
 
     @FXML
     public void handleMarkNotificationsRead() {
         User u = SessionContext.getInstance().getCurrentUser();
         if (u == null) return;
-        try {
-            notificationDAO.markAllRead(u.getId(), u.getRole().name());
-            loadFavoritesAndNotifications();
-        } catch (Exception ignored) {
-        }
+        com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                () -> {
+                    notificationDAO.markAllRead(u.getId(), u.getRole().name());
+                    return true;
+                },
+                ok -> loadFavoritesAndNotifications(),
+                e -> showAlert("Notification Error", e.getMessage())
+        );
     }
 
     @FXML
@@ -735,18 +700,28 @@ public class CustomerDashboardController {
         SessionContext.getInstance().clear();
         try {
             EventSphereApp.showLogin();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            showAlert("Navigation Error", e.getMessage());
         }
     }
 
     private void loadBookingsAndBills() {
         User u = SessionContext.getInstance().getCurrentUser();
         if (u == null) return;
-        try {
-            myBookingsTable.getItems().setAll(bookingDAO.findByCustomer(u.getId()));
-            myBillsTable.getItems().setAll(billDAO.findByCustomer(u.getId()));
-        } catch (Exception ignored) {
-        }
+        com.eventsphere.desktop.service.AsyncTaskUtil.runAsync(
+                () -> {
+                    List<Booking> bookings = bookingDAO.findByCustomer(u.getId());
+                    List<Bill> bills = billDAO.findByCustomer(u.getId());
+                    return new Object[]{bookings, bills};
+                },
+                res -> {
+                    @SuppressWarnings("unchecked") List<Booking> bookings = (List<Booking>) res[0];
+                    @SuppressWarnings("unchecked") List<Bill> bills = (List<Bill>) res[1];
+                    myBookingsTable.getItems().setAll(bookings);
+                    myBillsTable.getItems().setAll(bills);
+                },
+                e -> showAlert("Load Error", "Failed to load bookings/bills: " + e.getMessage())
+        );
     }
 
     private void loadFavoritesAndNotifications() {

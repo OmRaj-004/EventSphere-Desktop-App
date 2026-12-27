@@ -330,7 +330,10 @@ public class HostDashboardController {
     @FXML
     public void handleAddBlackout() {
         Venue v = blackoutVenueCombo.getValue();
-        if (v == null || blackoutStartPicker.getValue() == null || blackoutEndPicker.getValue() == null) return;
+        if (v == null || blackoutStartPicker.getValue() == null || blackoutEndPicker.getValue() == null) {
+            venueFormStatus.setText("Select a venue, start date, and end date.");
+            return;
+        }
         try {
             VenueBlackout b = new VenueBlackout();
             b.setVenueId(v.getId());
@@ -340,7 +343,8 @@ public class HostDashboardController {
             blackoutDAO.insert(b);
             blackoutReasonField.clear();
             refreshAll();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            venueFormStatus.setText("Blackout error: " + e.getMessage());
         }
     }
 
@@ -348,10 +352,16 @@ public class HostDashboardController {
     public void handleDeleteBlackout() {
         VenueBlackout b = blackoutsTable.getSelectionModel().getSelectedItem();
         if (b == null) return;
+        Alert confirm = new Alert(Alert.AlertType.CONFIRMATION,
+                "Remove blackout on " + b.getStartDate() + " for " + b.getVenueName() + "?",
+                ButtonType.YES, ButtonType.NO);
+        confirm.setTitle("Confirm Blackout Removal");
+        if (confirm.showAndWait().orElse(ButtonType.NO) != ButtonType.YES) return;
         try {
             blackoutDAO.delete(b.getId());
             refreshAll();
-        } catch (Exception ignored) {
+        } catch (Exception e) {
+            venueFormStatus.setText("Blackout remove error: " + e.getMessage());
         }
     }
 

@@ -1,6 +1,10 @@
-﻿target/
-*.class
-*.log
+target/
 .env
-graphify-out/
-.vscode/
+*.log
+*.pdf
+*.csv
+.idea/
+*.iml
+.classpath
+.project
+.settings/

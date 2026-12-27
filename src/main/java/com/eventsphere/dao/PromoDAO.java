@@ -54,7 +54,7 @@ public class PromoDAO {
     }
 
     public void incrementUsage(String code) throws SQLException {
-        String sql = "UPDATE promocodes SET used_count = used_count + 1 WHERE UPPER(code) = UPPER(?)";
+        String sql = "UPDATE promocodes SET used_count = used_count + 1 WHERE UPPER(code) = UPPER(?) AND used_count < max_uses";
         try (Connection conn = DBUtil.getConnection();
              PreparedStatement ps = conn.prepareStatement(sql)) {
             ps.setString(1, code.trim());
