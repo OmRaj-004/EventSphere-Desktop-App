@@ -146,14 +146,54 @@ public class CustomerDashboardController {
     }
 
     private void setupSpinners() {
-        guestSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 5000, 50));
-        startHourSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(0, 23, 10));
-        endHourSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 24, 14));
-        ratingSpinner.setValueFactory(new SpinnerValueFactory.IntegerSpinnerValueFactory(1, 5, 5));
+        configureEditableIntSpinner(guestSpinner, 1, 5000, 50);
+        configureEditableIntSpinner(startHourSpinner, 0, 23, 10);
+        configureEditableIntSpinner(endHourSpinner, 1, 24, 14);
+        configureEditableIntSpinner(ratingSpinner, 1, 5, 5);
         eventDatePicker.setValue(LocalDate.now().plusDays(1));
 
         startHourSpinner.valueProperty().addListener((o, a, b) -> recalculateCost());
         endHourSpinner.valueProperty().addListener((o, a, b) -> recalculateCost());
+    }
+
+    private Spinner<Integer> createEditableIntSpinner(int min, int max, int initial) {
+        Spinner<Integer> spinner = new Spinner<>();
+        configureEditableIntSpinner(spinner, min, max, initial);
+        return spinner;
+    }
+
+    private void configureEditableIntSpinner(Spinner<Integer> spinner, int min, int max, int initial) {
+        SpinnerValueFactory.IntegerSpinnerValueFactory factory =
+                new SpinnerValueFactory.IntegerSpinnerValueFactory(min, max, initial);
+        spinner.setValueFactory(factory);
+        spinner.setEditable(true);
+
+        TextField editor = spinner.getEditor();
+        editor.setTextFormatter(new TextFormatter<>(change ->
+                change.getControlNewText().matches("\\d*") ? change : null));
+
+        Runnable commitEditor = () -> {
+            String text = editor.getText();
+            if (text == null || text.isBlank()) {
+                editor.setText(String.valueOf(factory.getValue()));
+                return;
+            }
+            try {
+                int parsed = Integer.parseInt(text.trim());
+                int clamped = Math.max(min, Math.min(max, parsed));
+                factory.setValue(clamped);
+                editor.setText(String.valueOf(clamped));
+            } catch (NumberFormatException ex) {
+                editor.setText(String.valueOf(factory.getValue()));
+            }
+        };
+
+        editor.setOnAction(e -> commitEditor.run());
+        spinner.focusedProperty().addListener((obs, wasFocused, isNowFocused) -> {
+            if (!isNowFocused) {
+                commitEditor.run();
+            }
+        });
     }
 
     private void setupPlaceholders() {
@@ -407,9 +447,9 @@ public class CustomerDashboardController {
 
         TextField titleF = new TextField(b.getEventTitle());
         DatePicker dateP = new DatePicker(b.getEventDate());
-        Spinner<Integer> startSp = new Spinner<>(0, 23, b.getStartHour());
-        Spinner<Integer> endSp = new Spinner<>(1, 24, b.getEndHour());
-        Spinner<Integer> guestsSp = new Spinner<>(1, 5000, b.getGuestCount());
+        Spinner<Integer> startSp = createEditableIntSpinner(0, 23, b.getStartHour());
+        Spinner<Integer> endSp = createEditableIntSpinner(1, 24, b.getEndHour());
+        Spinner<Integer> guestsSp = createEditableIntSpinner(1, 5000, b.getGuestCount());
 
         grid.add(new Label("Event Title:"), 0, 0); grid.add(titleF, 1, 0);
         grid.add(new Label("Date:"), 0, 1); grid.add(dateP, 1, 1);
@@ -493,9 +533,9 @@ public class CustomerDashboardController {
         TextField titleF = new TextField(eventTitleField.getText());
         titleF.setPromptText("Event Title");
         DatePicker dateP = new DatePicker(eventDatePicker.getValue() != null ? eventDatePicker.getValue() : LocalDate.now().plusDays(1));
-        Spinner<Integer> startSp = new Spinner<>(0, 23, startHourSpinner.getValue());
-        Spinner<Integer> endSp = new Spinner<>(1, 24, endHourSpinner.getValue());
-        Spinner<Integer> guestsSp = new Spinner<>(1, 5000, guestSpinner.getValue());
+        Spinner<Integer> startSp = createEditableIntSpinner(0, 23, startHourSpinner.getValue());
+        Spinner<Integer> endSp = createEditableIntSpinner(1, 24, endHourSpinner.getValue());
+        Spinner<Integer> guestsSp = createEditableIntSpinner(1, 5000, guestSpinner.getValue());
 
         grid.add(new Label("Venues (Ctrl+Click):"), 0, 0); grid.add(multiList, 1, 0);
         grid.add(new Label("Event Title:"), 0, 1); grid.add(titleF, 1, 1);
